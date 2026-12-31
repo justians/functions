@@ -8,6 +8,7 @@
     "scheme": "functions",
     "userInterfaceStyle": "automatic",
     "ios": {
+      "bundleIdentifier": "com.functions.myapp",
       "icon": "./assets/expo.icon"
     },
     "android": {

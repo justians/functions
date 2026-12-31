@@ -1,0 +1,62 @@
+# Put this file at .github/workflows/ios-build.yml in your repo.
+# Builds an UNSIGNED .ipa on a GitHub-hosted Mac. Sideloadly signs it on your PC.
+name: Build iPhone app
+
+on:
+  workflow_dispatch: # run by hand: repo > Actions > Build iPhone app > Run workflow
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install packages
+        run: npm ci
+
+      - name: Generate the Xcode project
+        run: npx expo prebuild --platform ios
+        env:
+          CI: "1"
+
+      - name: Build without signing
+        run: |
+          set -eo pipefail
+          xcodebuild -version
+          WORKSPACE=$(ls -d ios/*.xcworkspace | head -n 1)
+          SCHEME=$(basename "$WORKSPACE" .xcworkspace)
+          xcodebuild \
+            -workspace "$WORKSPACE" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package the .ipa
+        run: |
+          set -e
+          APP=$(ls -d build/Build/Products/Release-iphoneos/*.app | head -n 1)
+          mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qry app-unsigned.ipa Payload
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: app-unsigned.ipa
+          archive: false # download the .ipa directly, not inside a zip
+          if-no-files-found: error
+          retention-days: 14
