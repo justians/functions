@@ -1,12 +1,16 @@
 # Put this file at .github/workflows/ios-build.yml in your repo.
-# Builds an UNSIGNED .ipa on a GitHub-hosted Mac. Sideloadly signs it on your PC.
+# Builds an UNSIGNED .ipa on a GitHub-hosted Mac. Sideloadly or FlareStore signs it.
+# If the repo is public, it also publishes apps.json, a source link for FlareStore.
 name: Build iPhone app
 
 on:
   workflow_dispatch: # run by hand: repo > Actions > Build iPhone app > Run workflow
 
 permissions:
-  contents: read
+  contents: write # needed to publish the release
+
+concurrency:
+  group: ios-build
 
 jobs:
   build:
@@ -50,6 +54,16 @@ jobs:
         run: |
           set -e
           APP=$(ls -d build/Build/Products/Release-iphoneos/*.app | head -n 1)
+          # Give every build a higher version so FlareStore sees an update
+          VERSION="1.0.$GITHUB_RUN_NUMBER"
+          PB=/usr/libexec/PlistBuddy
+          "$PB" -c "Set :CFBundleShortVersionString $VERSION" "$APP/Info.plist"
+          "$PB" -c "Set :CFBundleVersion $GITHUB_RUN_NUMBER" "$APP/Info.plist"
+          {
+            echo "APP_VERSION=$VERSION"
+            echo "BUNDLE_ID=$("$PB" -c 'Print :CFBundleIdentifier' "$APP/Info.plist")"
+            echo "MIN_IOS=$("$PB" -c 'Print :MinimumOSVersion' "$APP/Info.plist")"
+          } >> "$GITHUB_ENV"
           mkdir Payload
           cp -R "$APP" Payload/
           zip -qry app-unsigned.ipa Payload
@@ -60,3 +74,58 @@ jobs:
           archive: false # download the .ipa directly, not inside a zip
           if-no-files-found: error
           retention-days: 14
+
+      # Everything below runs only for public repos: FlareStore can't sign in to private ones.
+      - name: Create apps.json
+        if: ${{ !github.event.repository.private }}
+        run: |
+          cat > make-source.js <<'JS'
+          const fs = require("fs");
+          const { expo } = JSON.parse(fs.readFileSync("app.json", "utf8"));
+          const env = process.env;
+          const base = `https://github.com/${env.GITHUB_REPOSITORY}/releases/download/ios-latest`;
+          const owner = env.GITHUB_REPOSITORY.split("/")[0];
+          const release = {
+            version: env.APP_VERSION,
+            buildVersion: env.GITHUB_RUN_NUMBER,
+            date: new Date().toISOString(),
+            localizedDescription: `Build ${env.GITHUB_RUN_NUMBER}`,
+            downloadURL: `${base}/app-unsigned.ipa`,
+            size: fs.statSync("app-unsigned.ipa").size,
+            minOSVersion: env.MIN_IOS,
+          };
+          const source = {
+            name: `${expo.name} builds`,
+            identifier: `${env.BUNDLE_ID}.source`,
+            apps: [{
+              name: expo.name,
+              bundleIdentifier: env.BUNDLE_ID,
+              developerName: owner,
+              localizedDescription: `${expo.name}, built by GitHub Actions.`,
+              iconURL: `${base}/icon.png`,
+              // Older source readers look for these on the app itself
+              version: release.version,
+              versionDate: release.date,
+              downloadURL: release.downloadURL,
+              size: release.size,
+              versions: [release],
+              appPermissions: { entitlements: [], privacy: {} },
+            }],
+            news: [],
+          };
+          fs.writeFileSync("apps.json", JSON.stringify(source, null, 2));
+          fs.copyFileSync(expo.icon, "icon.png");
+          JS
+          node make-source.js
+
+      - name: Publish for FlareStore
+        if: ${{ !github.event.repository.private }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          gh release view ios-latest >/dev/null 2>&1 || \
+            gh release create ios-latest --title "Latest iPhone build" --notes "Unsigned build, updated automatically." --target "$GITHUB_SHA"
+          gh release upload ios-latest app-unsigned.ipa icon.png --clobber
+          gh release upload ios-latest apps.json --clobber
+          echo "FlareStore link: https://github.com/$GITHUB_REPOSITORY/releases/download/ios-latest/apps.json" >> "$GITHUB_STEP_SUMMARY"
