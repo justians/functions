@@ -26,4 +26,9 @@ export const tools: Tool[] = [
     icon: { ios: 'music.note', android: 'music_note', web: 'music_note' },
     route: '/soundcloud',
   },
+  {
+    name: 'Send to PC',
+    icon: { ios: 'paperplane', android: 'send', web: 'send' },
+    route: '/send-to-pc',
+  },
 ];
