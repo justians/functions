@@ -21,4 +21,9 @@ export const tools: Tool[] = [
     icon: { ios: 'percent', android: 'percent', web: 'percent' },
     route: '/tip-calculator',
   },
+  {
+    name: 'SoundCloud to MP3',
+    icon: { ios: 'music.note', android: 'music_note', web: 'music_note' },
+    route: '/soundcloud',
+  },
 ];
