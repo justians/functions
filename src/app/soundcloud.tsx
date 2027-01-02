@@ -1,13 +1,8 @@
 import { useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  type TextInputProps,
-} from 'react-native';
+import { ScrollView, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
+import { Glass } from '@/components/glass';
+import { GlassButton } from '@/components/glass-button';
 import { ThemedText } from '@/components/themed-text';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -80,19 +75,14 @@ export default function SoundCloudScreen() {
         </>
       )}
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ disabled, busy: loading }}
-        disabled={disabled}
-        onPress={download}
-        style={({ pressed }) => [
-          styles.button,
-          { backgroundColor: theme.text },
-          (pressed || disabled) && styles.dimmed,
-        ]}>
-        {loading && <ActivityIndicator color={theme.background} />}
-        <ThemedText themeColor="background">{loading ? 'Converting…' : 'Download MP3'}</ThemedText>
-      </Pressable>
+      <View style={styles.action}>
+        <GlassButton
+          label={loading ? 'Converting…' : 'Download MP3'}
+          disabled={disabled}
+          busy={loading}
+          onPress={download}
+        />
+      </View>
 
       <ThemedText type="small" themeColor="textSecondary" accessibilityLiveRegion="polite">
         {status.type === 'done'
@@ -109,14 +99,16 @@ function UrlInput(props: TextInputProps) {
   const theme = useTheme();
 
   return (
-    <TextInput
-      autoCapitalize="none"
-      autoCorrect={false}
-      inputMode="url"
-      placeholderTextColor={theme.textSecondary}
-      style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }]}
-      {...props}
-    />
+    <Glass style={styles.field}>
+      <TextInput
+        autoCapitalize="none"
+        autoCorrect={false}
+        inputMode="url"
+        placeholderTextColor={theme.textSecondary}
+        style={[styles.input, { color: theme.text }]}
+        {...props}
+      />
+    </Glass>
   );
 }
 
@@ -128,22 +120,16 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
     gap: Spacing.two,
   },
+  field: {
+    borderRadius: Spacing.three,
+  },
   input: {
     minHeight: 48,
     paddingHorizontal: Spacing.three,
     borderRadius: Spacing.three,
     fontSize: 16,
   },
-  button: {
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.two,
+  action: {
     marginVertical: Spacing.two,
-    borderRadius: Spacing.three,
-  },
-  dimmed: {
-    opacity: 0.5,
   },
 });

@@ -1,9 +1,10 @@
 import type { File } from 'expo-file-system';
 import { shareAsync } from 'expo-sharing';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 
 import { ExternalLink } from '@/components/external-link';
+import { GlassButton } from '@/components/glass-button';
 import { ThemedText } from '@/components/themed-text';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -41,8 +42,8 @@ export default function SendToPcScreen() {
             Choose something to send, then tap Tailscale and your PC. It arrives in the PC’s
             Downloads folder.
           </ThemedText>
-          <Button label="Photo or video" disabled={busy} onPress={() => send(pickPhoto)} />
-          <Button label="File" disabled={busy} onPress={() => send(pickFile)} />
+          <GlassButton label="Photo or video" disabled={busy} onPress={() => send(pickPhoto)} />
+          <GlassButton label="File" disabled={busy} onPress={() => send(pickFile)} />
           {error !== '' && <ThemedText accessibilityLiveRegion="polite">{error}</ThemedText>}
         </>
       )}
@@ -58,27 +59,6 @@ export default function SendToPcScreen() {
   );
 }
 
-type ButtonProps = { label: string; disabled: boolean; onPress: () => void };
-
-function Button({ label, disabled, onPress }: ButtonProps) {
-  const theme = useTheme();
-
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.button,
-        { backgroundColor: theme.text },
-        (pressed || disabled) && styles.dimmed,
-      ]}>
-      <ThemedText themeColor="background">{label}</ThemedText>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   content: {
     width: '100%',
@@ -86,14 +66,5 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     padding: Spacing.three,
     gap: Spacing.three,
-  },
-  button: {
-    minHeight: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: Spacing.three,
-  },
-  dimmed: {
-    opacity: 0.5,
   },
 });
